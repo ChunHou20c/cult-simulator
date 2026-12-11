@@ -1,0 +1,57 @@
+name: bluesky post
+# Posts each new posts/YYYY-MM-DD.txt to the Bluesky bot account. The daily
+# Claude task writes those files from reports/YYYY-MM-DD.json.
+# Needs the repo variable BLUESKY_HANDLE and the repo secret BLUESKY_APP_PASSWORD
+# (Settings > Secrets and variables > Actions, repository level, not an environment).
+on:
+  push:
+    paths: ["posts/*.txt"]
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Post file to (re)post, e.g. posts/2026-12-11.txt"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bluesky-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Find new post files
+        id: files
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT_FILE: ${{ inputs.file }}
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            files="$INPUT_FILE"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            files=$(git diff-tree --no-commit-id --name-only --diff-filter=A -r HEAD -- 'posts/*.txt')
+          else
+            files=$(git diff --name-only --diff-filter=A "$BEFORE" HEAD -- 'posts/*.txt')
+          fi
+          echo "files=$(echo $files)" >> "$GITHUB_OUTPUT"
+          echo "post files: ${files:-none}"
+      - name: Check posts
+        if: steps.files.outputs.files != ''
+        env:
+          DRY_RUN: "1"
+        run: node scripts/bluesky/post.mjs ${{ steps.files.outputs.files }}
+      - name: Post to Bluesky
+        if: steps.files.outputs.files != '' && github.ref == 'refs/heads/main'
+        env:
+          BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: node scripts/bluesky/post.mjs ${{ steps.files.outputs.files }}
