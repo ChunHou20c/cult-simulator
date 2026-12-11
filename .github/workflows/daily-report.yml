@@ -1,0 +1,43 @@
+name: daily report
+# Fetches yesterday's end-of-Day summaries from the live server and commits
+# them as reports/YYYY-MM-DD.json, for the daily Bluesky post.
+# Needs the repo variable NAKAMA_URL (public https URL of Nakama, e.g.
+# https://play.example.com) and the repo secret NAKAMA_HTTP_KEY (the
+# server's runtime http_key, NAKAMA_HTTP_KEY in deploy/.env).
+on:
+  schedule:
+    - cron: "15 0 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "UTC date YYYY-MM-DD (default yesterday)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-report
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch summaries
+        env:
+          NAKAMA_URL: ${{ vars.NAKAMA_URL }}
+          NAKAMA_HTTP_KEY: ${{ secrets.NAKAMA_HTTP_KEY }}
+          DATE: ${{ inputs.date }}
+        run: node scripts/bluesky/fetch-report.mjs $DATE
+      - name: Commit the report
+        run: |
+          git add reports
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Daily report $(ls -t reports | head -1)"
+          git push

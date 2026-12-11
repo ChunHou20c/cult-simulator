@@ -1,0 +1,32 @@
+# Daily Bluesky post
+
+The bot account (cultdaily.bsky.social) posts one short summary of each UTC
+date's shared world.
+
+1. **daily report** workflow (00:15 UTC): `fetch-report.mjs` calls the
+   `list_archive` and `get_summary` RPCs on the live server with the runtime
+   `http_key` and commits `reports/YYYY-MM-DD.json` (every Day that ended on
+   that date; player names left out, the repo is public).
+2. **Daily Claude task** (scheduled after the report): reads the report,
+   writes at most 300 characters to `posts/YYYY-MM-DD.txt` and pushes it to
+   `main`.
+3. **bluesky post** workflow (push of `posts/*.txt` to `main`): `post.mjs`
+   checks the length, adds link and hashtag facets, skips text the account
+   already posted, and posts.
+
+Tone: the account reads as an automated game experiment, never as a real group
+recruiting. Real cults' tragic endings are reported as losses, never praised.
+
+## Settings (Settings > Secrets and variables > Actions, repository level)
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `BLUESKY_HANDLE` | variable | `cultdaily.bsky.social` |
+| `BLUESKY_APP_PASSWORD` | secret | an app password from Bluesky settings |
+| `NAKAMA_URL` | variable | public https URL of Nakama, e.g. `https://play.example.com` |
+| `NAKAMA_HTTP_KEY` | secret | `NAKAMA_HTTP_KEY` from `deploy/.env` |
+
+## Try it locally
+
+    DRY_RUN=1 node scripts/bluesky/post.mjs posts/2026-12-11.txt
+    NAKAMA_URL=... NAKAMA_HTTP_KEY=... node scripts/bluesky/fetch-report.mjs 2026-12-10
