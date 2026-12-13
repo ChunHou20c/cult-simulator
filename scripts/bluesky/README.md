@@ -3,7 +3,9 @@
 The bot account (cultdaily.bsky.social) posts one short summary of each UTC
 date's shared world.
 
-1. **daily report** workflow (00:15 UTC): `fetch-report.mjs` calls the
+1. **daily report** workflow (00:17 UTC, retried at 04, 08, 14 and 20 UTC
+   because GitHub starts scheduled runs late or skips them; each run fetches
+   any of the last 3 dates that has no report yet): `fetch-report.mjs` calls the
    `list_archive` and `get_summary` RPCs on the live server with the runtime
    `http_key` and commits `reports/YYYY-MM-DD.json` (every Day that ended on
    that date; player names left out, the repo is public).

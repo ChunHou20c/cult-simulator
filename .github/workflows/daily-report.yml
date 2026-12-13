@@ -4,9 +4,12 @@ name: daily report
 # Needs the repo variable NAKAMA_URL (public https URL of Nakama, e.g.
 # https://play.example.com) and the repo secret NAKAMA_HTTP_KEY (the
 # server's runtime http_key, NAKAMA_HTTP_KEY in deploy/.env).
+# GitHub often starts scheduled runs hours late or drops them, so it runs
+# several times a day and fetches any of the last 3 dates that has no report
+# yet. Runs that find nothing missing do nothing.
 on:
   schedule:
-    - cron: "15 0 * * *"
+    - cron: "17 0,4,8,14,20 * * *"
   workflow_dispatch:
     inputs:
       date:
@@ -32,12 +35,21 @@ jobs:
           NAKAMA_URL: ${{ vars.NAKAMA_URL }}
           NAKAMA_HTTP_KEY: ${{ secrets.NAKAMA_HTTP_KEY }}
           DATE: ${{ inputs.date }}
-        run: node scripts/bluesky/fetch-report.mjs $DATE
+        run: |
+          if [ -n "$DATE" ]; then
+            node scripts/bluesky/fetch-report.mjs "$DATE"
+            exit 0
+          fi
+          for n in 3 2 1; do
+            d=$(date -u -d "$n days ago" +%F)
+            if [ -f "reports/$d.json" ]; then echo "reports/$d.json exists"; continue; fi
+            node scripts/bluesky/fetch-report.mjs "$d"
+          done
       - name: Commit the report
         run: |
           git add reports
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Daily report $(ls -t reports | head -1)"
+          git commit -m "Daily report $(git diff --cached --name-only | xargs -n1 basename | tr '\n' ' ')"
           git push

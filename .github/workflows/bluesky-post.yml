@@ -5,6 +5,7 @@ name: bluesky post
 # (Settings > Secrets and variables > Actions, repository level, not an environment).
 on:
   push:
+    branches: [main]
     paths: ["posts/*.txt"]
   workflow_dispatch:
     inputs:
