@@ -14,7 +14,11 @@ date's shared world.
    `main`.
 3. **bluesky post** workflow (push of `posts/*.txt` to `main`): `post.mjs`
    checks the length, adds link and hashtag facets, skips text the account
-   already posted, and posts.
+   already posted, and posts. It attaches a poster image (1080x1350 PNG, with
+   alt text) that `poster.mjs` draws from `reports/YYYY-MM-DD.json` for the
+   same date: each cult's emblem, result and best progress, plus a footer
+   saying it's an automated game report. No report, or a render error, means
+   a text-only post. The run keeps the PNGs as a `posters` artifact.
 
 Tone: the account reads as an automated game experiment, never as a real group
 recruiting. Real cults' tragic endings are reported as losses, never praised.
@@ -30,5 +34,7 @@ recruiting. Real cults' tragic endings are reported as losses, never praised.
 
 ## Try it locally
 
-    DRY_RUN=1 node scripts/bluesky/post.mjs posts/2026-12-11.txt
+    npm ci --prefix scripts/bluesky
+    node scripts/bluesky/poster.mjs reports/2026-12-16.json /tmp/poster.png
+    DRY_RUN=1 POSTER_DIR=/tmp node scripts/bluesky/post.mjs posts/2026-12-11.txt
     NAKAMA_URL=... NAKAMA_HTTP_KEY=... node scripts/bluesky/fetch-report.mjs 2026-12-10
