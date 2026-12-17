@@ -3,10 +3,16 @@
 //   BLUESKY_HANDLE=cultdaily.bsky.social BLUESKY_APP_PASSWORD=... \
 //     node scripts/bluesky/post.mjs posts/2026-12-11.txt [...]
 //
-// DRY_RUN=1 checks the files and prints the records without logging in.
+// Each post gets a poster image built from reports/YYYY-MM-DD.json (same
+// date as the post file) by poster.mjs, with alt text. No report, or a poster
+// that fails to render, means the post goes out as text only.
+// DRY_RUN=1 checks the files, renders the posters and prints the records
+// without logging in (POSTER_DIR=dir also saves the PNGs there).
 // A file whose text matches one of the account's recent posts is skipped, so
 // the same post landing on another branch or a re-run never posts twice.
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const service = (process.env.BLUESKY_SERVICE || "https://bsky.social").replace(/\/+$/, "");
 const handle = process.env.BLUESKY_HANDLE || "";
@@ -52,8 +58,36 @@ const posts = files.map((file) => {
   return { file, record };
 });
 
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+async function poster(file) {
+  const date = basename(file).match(/^(\d{4}-\d{2}-\d{2})\.txt$/)?.[1];
+  const reportFile = date && join(root, "reports", `${date}.json`);
+  if (!reportFile || !existsSync(reportFile)) {
+    console.log(`${file}: no report for this date, posting text only`);
+    return null;
+  }
+  try {
+    const { renderPoster } = await import("./poster.mjs");
+    const img = await renderPoster(JSON.parse(readFileSync(reportFile, "utf8")));
+    if (img.png.length > 950_000) throw new Error(`poster is ${img.png.length} bytes, Bluesky allows about 1 MB`);
+    if (process.env.POSTER_DIR) {
+      mkdirSync(process.env.POSTER_DIR, { recursive: true });
+      writeFileSync(join(process.env.POSTER_DIR, `${date}.png`), img.png);
+    }
+    console.log(`${file}: poster ${Math.round(img.png.length / 1024)} KB`);
+    return img;
+  } catch (err) {
+    console.warn(`${file}: poster failed (${err.message}), posting text only`);
+    return null;
+  }
+}
+for (const p of posts) p.poster = await poster(p.file);
+
 if (dryRun) {
-  for (const p of posts) console.log(p.file, JSON.stringify(p.record, null, 2));
+  for (const p of posts) {
+    console.log(p.file, JSON.stringify(p.record, null, 2));
+    if (p.poster) console.log(`alt: ${p.poster.alt}`);
+  }
   process.exit(0);
 }
 if (!handle || !password) {
@@ -61,12 +95,13 @@ if (!handle || !password) {
   process.exit(2);
 }
 
-async function xrpc(method, body, token, query) {
+async function xrpc(method, body, token, query, contentType = "application/json") {
   const url = `${service}/xrpc/${method}${query ? `?${new URLSearchParams(query)}` : ""}`;
+  const raw = body instanceof Uint8Array;
   const res = await fetch(url, {
     method: body ? "POST" : "GET",
-    headers: { ...(body && { "content-type": "application/json" }), ...(token && { authorization: `Bearer ${token}` }) },
-    body: body && JSON.stringify(body),
+    headers: { ...(body && { "content-type": contentType }), ...(token && { authorization: `Bearer ${token}` }) },
+    body: body && (raw ? body : JSON.stringify(body)),
   });
   const out = await res.text();
   if (!res.ok) throw new Error(`${method}: HTTP ${res.status} ${out.slice(0, 300)}`);
@@ -79,10 +114,21 @@ const recent = await xrpc("com.atproto.repo.listRecords", null, session.accessJw
 });
 const seen = new Set((recent.records || []).map((r) => (r.value?.text || "").trim()));
 
-for (const { file, record } of posts) {
+for (const { file, record, poster: img } of posts) {
   if (seen.has(record.text)) {
     console.log(`${file}: already posted, skipping`);
     continue;
+  }
+  if (img) {
+    try {
+      const { blob } = await xrpc("com.atproto.repo.uploadBlob", img.png, session.accessJwt, null, "image/png");
+      record.embed = {
+        $type: "app.bsky.embed.images",
+        images: [{ image: blob, alt: img.alt, aspectRatio: { width: img.width, height: img.height } }],
+      };
+    } catch (err) {
+      console.warn(`${file}: poster upload failed (${err.message}), posting text only`);
+    }
   }
   const res = await xrpc("com.atproto.repo.createRecord",
     { repo: session.did, collection: "app.bsky.feed.post", record }, session.accessJwt);
