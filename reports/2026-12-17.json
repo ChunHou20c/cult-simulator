@@ -1,0 +1,138 @@
+{
+  "date": "2026-12-17",
+  "days": [
+    {
+      "dayId": "2026-12-16T2319",
+      "headline": "Every cult fell. The last one ended at 14:44 UTC",
+      "endReason": "all_fallen",
+      "endedAt": 1797518659,
+      "standings": [
+        {
+          "cult": "source_family",
+          "name": "The Source Family",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "scattered",
+          "players": 3,
+          "defectors": 0
+        },
+        {
+          "cult": "synanon",
+          "name": "Synanon",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 1,
+          "defectors": 0
+        },
+        {
+          "cult": "rajneeshpuram",
+          "name": "Rajneeshpuram",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "winter",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "horned_star",
+          "name": "The Order of the Horned Star",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 1,
+          "defectors": 0
+        },
+        {
+          "cult": "open_eye",
+          "name": "The Society of the Open Eye",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        }
+      ],
+      "timeline": [
+        {
+          "at": 1797484159,
+          "cult": "ashen_circle",
+          "text": "The Ashen Circle fell"
+        },
+        {
+          "at": 1797499159,
+          "cult": "synanon",
+          "text": "Synanon fell"
+        },
+        {
+          "at": 1797502159,
+          "cult": "rajneeshpuram",
+          "text": "Rajneeshpuram fell"
+        },
+        {
+          "at": 1797502159,
+          "cult": "horned_star",
+          "text": "The Order of the Horned Star fell"
+        },
+        {
+          "at": 1797502159,
+          "cult": "open_eye",
+          "text": "The Society of the Open Eye fell"
+        },
+        {
+          "at": 1797518659,
+          "cult": "source_family",
+          "text": "The Source Family fell"
+        }
+      ],
+      "fallen": [
+        {
+          "cult": "source_family",
+          "name": "The Source Family",
+          "historical": true,
+          "text": "The real Source Family scattered after Jim Baker died in a hang-gliding accident in Hawaii in August 1975. No one else was hurt; members drifted back to ordinary life over the following years."
+        },
+        {
+          "cult": "synanon",
+          "name": "Synanon",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "rajneeshpuram",
+          "name": "Rajneeshpuram",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "historical": false,
+          "text": "The stores ran out before winter and the faithful drifted down the mountain road. (Game ending.)"
+        },
+        {
+          "cult": "horned_star",
+          "name": "The Order of the Horned Star",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "open_eye",
+          "name": "The Society of the Open Eye",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        }
+      ],
+      "helpUrl": "https://www.icsahome.com/"
+    }
+  ]
+}
