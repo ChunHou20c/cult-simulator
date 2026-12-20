@@ -57,7 +57,7 @@
         },
         "game": {
           "description": "Since 1.1. Mini game from the engine catalog (server/minigame) played for this action. Any game can go in any slot.",
-          "enum": ["flick", "timing", "beat"]
+          "enum": ["flick", "timing", "beat", "whack"]
         },
         "skin": {
           "description": "Since 1.1. Display only: what the mini game shows, as short emoji or symbols.",
@@ -66,7 +66,9 @@
           "properties": {
             "target": { "type": "string", "maxLength": 16 },
             "item": { "type": "string", "maxLength": 16 },
-            "zone": { "type": "string", "maxLength": 16 }
+            "zone": { "type": "string", "maxLength": 16 },
+            "decoy": { "type": "string", "maxLength": 16, "description": "Since 1.4. whack: the pop not to tap." },
+            "bonus": { "type": "string", "maxLength": 16, "description": "Since 1.4. whack: the quick pop worth double." }
           }
         }
       }

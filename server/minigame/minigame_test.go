@@ -31,6 +31,19 @@ func perfectInputs(t *testing.T, game string, seed uint32) []Input {
 		for _, c := range l.Candles {
 			in = append(in, Input{T: c.Start + 100, X: c.X, Y: c.Y})
 		}
+	case Whack:
+		last := -1.0
+		for _, m := range l.Moles {
+			if m.Kind == MoleDecoy {
+				continue
+			}
+			tm := m.Start + 100
+			if tm-last < whackGap {
+				tm = last + whackGap + 10
+			}
+			last = tm
+			in = append(in, Input{T: tm, X: WhackCols[m.Hole%3], Y: WhackRows[m.Hole/3]})
+		}
 	case Flick:
 		for _, s := range l.Strangers {
 			// Aim straight up at a moment the stranger will be at x = 0.5.
@@ -183,5 +196,91 @@ func TestSnuffGolden(t *testing.T) {
 		if l.Candles[k].X == l.Candles[k-1].X && l.Candles[k].Y == l.Candles[k-1].Y {
 			t.Fatalf("candles %d and %d share a spot", k-1, k)
 		}
+	}
+}
+
+func TestWhackModesDecoysAndBonus(t *testing.T) {
+	modes := map[int]bool{}
+	for seed := uint32(1); seed < 300; seed++ {
+		l := NewLayout(Whack, seed)
+		modes[l.Mode] = true
+		bonus := 0
+		for k, m := range l.Moles {
+			if m.Kind == MoleBonus {
+				bonus++
+			}
+			// Two pops never share a hole at the same time.
+			for j := 0; j < k; j++ {
+				o := l.Moles[j]
+				if o.Hole == m.Hole && m.Start < o.Start+o.UpMs {
+					t.Fatalf("seed %d: pops %d and %d overlap in hole %d", seed, j, k, m.Hole)
+				}
+			}
+		}
+		if bonus != 1 {
+			t.Fatalf("seed %d: %d bonus pops", seed, bonus)
+		}
+	}
+	if len(modes) != 3 {
+		t.Fatalf("modes seen: %v", modes)
+	}
+}
+
+func TestWhackDecoyAndEmptyTapsCost(t *testing.T) {
+	var seed uint32
+	var l Layout
+	for seed = 1; ; seed++ {
+		l = NewLayout(Whack, seed)
+		has := false
+		for _, m := range l.Moles {
+			has = has || m.Kind == MoleDecoy
+		}
+		if has {
+			break
+		}
+	}
+	in := perfectInputs(t, Whack, seed)
+	q, _, _ := Score(Whack, seed, in, 1e9)
+	for _, m := range l.Moles {
+		if m.Kind == MoleDecoy {
+			in = append(in, Input{T: m.Start + 50, X: WhackCols[m.Hole%3], Y: WhackRows[m.Hole/3]})
+			break
+		}
+	}
+	q2, _, _ := Score(Whack, seed, in, 1e9)
+	if q2 >= q {
+		t.Fatalf("tapping a decoy did not cost: %v -> %v", q, q2)
+	}
+	// A tap between holes, or in an empty hole, scores nothing.
+	if q3, _, _ := Score(Whack, seed, []Input{{T: 100, X: 0.35, Y: 0.3}, {T: 200, X: 0.5, Y: 0.55}}, 1e9); q3 != 0 {
+		t.Fatalf("empty taps scored %v", q3)
+	}
+	// A late hit is Good, not Perfect.
+	m := l.Moles[0]
+	_, g, _ := Score(Whack, seed, []Input{{T: m.Start + m.UpMs*0.9, X: WhackCols[m.Hole%3], Y: WhackRows[m.Hole/3]}}, 1e9)
+	if g[0] != Good {
+		t.Fatalf("late hit graded %v", g[0])
+	}
+}
+
+func TestWhackMashingAllHolesDoesNotPay(t *testing.T) {
+	for seed := uint32(1); seed < 100; seed++ {
+		var in []Input
+		for k := 0; k < MaxInputs; k++ {
+			h := k % 9
+			in = append(in, Input{T: 300 + float64(k)*85, X: WhackCols[h%3], Y: WhackRows[h/3]})
+		}
+		if q, _, _ := Score(Whack, seed, in, 1e9); q > 0.3 {
+			t.Fatalf("seed %d: mashing every hole scored %v", seed, q)
+		}
+	}
+}
+
+func TestWhackGolden(t *testing.T) {
+	// scripts/check-minigame.mjs checks the same values on the client.
+	l := NewLayout(Whack, 777)
+	m := l.Moles[3]
+	if l.Mode != WhackRush || len(l.Moles) != 12 || m.Hole != 6 || m.Start != 1772.7272727272727 || m.UpMs != 694.5454545454545 || l.LengthMs != 5320 {
+		t.Fatalf("whack layout changed: mode %d len %d %+v %v", l.Mode, len(l.Moles), m, l.LengthMs)
 	}
 }
