@@ -56,8 +56,8 @@
           "enum": ["recruit", "work", "devote"]
         },
         "game": {
-          "description": "Since 1.1. Mini game from the engine catalog (server/minigame) played for this action. Any game can go in any slot.",
-          "enum": ["flick", "timing", "beat"]
+          "description": "Since 1.1. Mini game from the engine catalog (server/minigame) played for this action. Any game can go in any slot. cauldron since 1.4.",
+          "enum": ["flick", "timing", "beat", "cauldron"]
         },
         "skin": {
           "description": "Since 1.1. Display only: what the mini game shows, as short emoji or symbols.",

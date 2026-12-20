@@ -15,7 +15,7 @@ export type IconKind = Slot | "evidence" | "family" | "journalist" | "refuse";
 export interface ActionDef {
   id: string; energy?: number; cooldownSec?: number; requires?: string;
   /** Schema 1.1: which of the three icon buttons, its mini game and what the game shows. */
-  slot?: Slot; game?: "flick" | "timing" | "beat" | "snuff"; skin?: { target?: string; item?: string; zone?: string };
+  slot?: Slot; game?: "flick" | "timing" | "beat" | "snuff" | "cauldron"; skin?: { target?: string; item?: string; zone?: string };
   /** Client only: the icon, for actions that are not in a slot (defector actions). */
   icon?: IconKind;
 }

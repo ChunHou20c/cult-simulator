@@ -219,9 +219,10 @@ button.danger { color: var(--bad); }
 .mg-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
 .mg-bar span { display: block; height: 100%; background: var(--accent, var(--gold, #d8b25a)); }
 .mg-skip { flex: none; }
-.mg-field { display: block; width: min(100%, 40vh); margin: 0 auto; aspect-ratio: 1; touch-action: none; -webkit-user-select: none; user-select: none; background: rgba(255,255,255,0.03); border-radius: 12px; cursor: pointer; }
+.mg-field { -webkit-tap-highlight-color: transparent; display: block; width: min(100%, 40vh); margin: 0 auto; aspect-ratio: 1; touch-action: none; -webkit-user-select: none; user-select: none; background: rgba(255,255,255,0.03); border-radius: 12px; cursor: pointer; }
 .mg-emoji { font-size: 8px; }
 .mg-emoji.small { font-size: 6px; }
+.mg-emoji.drop { font-size: 10px; }
 .mg-target { fill: none; stroke: var(--accent, #d8b25a); stroke-width: 0.8; }
 .mg-count { font-size: 5px; fill: rgba(255,255,255,0.6); letter-spacing: 1px; }
 .mg-track { fill: rgba(255,255,255,0.12); }
@@ -235,6 +236,12 @@ button.danger { color: var(--bad); }
 .mg-candle { fill: rgba(240,230,210,0.55); }
 .mg-flame { fill: #f2b544; }
 .mg-smoke { font-size: 6px; fill: rgba(255,255,255,0.5); }
+.mg-lane { stroke: rgba(255,255,255,0.07); stroke-width: 0.5; stroke-dasharray: 2 3; }
+.mg-pot { fill: #3b342d; stroke: #8a7a66; stroke-width: 0.7; }
+.mg-rim { fill: #4d443a; stroke: #a8967e; stroke-width: 0.7; }
+.mg-brew { fill: var(--accent, #7fbf5a); opacity: 0.85; }
+.mg-bubble { fill: var(--accent, #9fdc7a); }
+.mg-bad { fill: rgba(229,115,115,0.18); stroke: rgba(229,115,115,0.7); stroke-width: 0.5; }
 .mg-pop.g10 { fill: #ffe28c; }
 .mg-pop.g6 { fill: #8bc48a; }
 .mg-pop.g0 { fill: #e57373; }

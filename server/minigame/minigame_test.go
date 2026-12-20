@@ -31,6 +31,15 @@ func perfectInputs(t *testing.T, game string, seed uint32) []Input {
 		for _, c := range l.Candles {
 			in = append(in, Input{T: c.Start + 100, X: c.X, Y: c.Y})
 		}
+	case Cauldron:
+		// Move under each good drop just after the one before it lands.
+		prev := 0.0
+		for _, d := range l.Drops {
+			if !d.Bad {
+				in = append(in, Input{T: prev + 1, X: (float64(d.Lane) + 0.5) / CauldronLanes})
+			}
+			prev = d.Start + d.FallMs
+		}
 	case Flick:
 		for _, s := range l.Strangers {
 			// Aim straight up at a moment the stranger will be at x = 0.5.
@@ -56,6 +65,16 @@ func TestPerfectPlayScoresOne(t *testing.T) {
 
 func TestNoInputScoresZero(t *testing.T) {
 	for _, g := range Catalog {
+		if g == Cauldron {
+			// The cauldron starts in the middle lane and catches what falls
+			// there; left alone it must still score well under a skip.
+			for seed := uint32(0); seed < 5000; seed++ {
+				if q, _, ok := Score(g, seed, nil, 1e9); !ok || q > 2.0/7 {
+					t.Fatalf("idle cauldron seed %d: q=%v ok=%v", seed, q, ok)
+				}
+			}
+			continue
+		}
 		if q, _, ok := Score(g, 42, nil, 1e9); !ok || q != 0 {
 			t.Fatalf("%s: q=%v ok=%v", g, q, ok)
 		}
@@ -183,5 +202,50 @@ func TestSnuffGolden(t *testing.T) {
 		if l.Candles[k].X == l.Candles[k-1].X && l.Candles[k].Y == l.Candles[k-1].Y {
 			t.Fatalf("candles %d and %d share a spot", k-1, k)
 		}
+	}
+}
+
+func TestCauldronBadAndLate(t *testing.T) {
+	l := NewLayout(Cauldron, 31)
+	bad := 0
+	for k, d := range l.Drops {
+		if d.Bad {
+			bad++
+			if k < 2 || l.Drops[k-1].Bad {
+				t.Fatalf("bad drop %d misplaced: %+v", k, l.Drops)
+			}
+		}
+		if k > 0 && d.Lane == l.Drops[k-1].Lane {
+			t.Fatalf("drops %d and %d share a lane", k-1, k)
+		}
+	}
+	if bad != CauldronBad {
+		t.Fatalf("want %d bad drops, got %d", CauldronBad, bad)
+	}
+	// Catching every drop, bad ones too, scores below a clean round.
+	var in []Input
+	prev := 0.0
+	for _, d := range l.Drops {
+		in = append(in, Input{T: prev + 1, X: (float64(d.Lane) + 0.5) / CauldronLanes})
+		prev = d.Start + d.FallMs
+	}
+	if q, _, _ := Score(Cauldron, 31, in, 1e9); math.Abs(q-(7-1.0)/7) > 1e-9 {
+		t.Fatalf("catching both bad drops: q=%v", q)
+	}
+	// Arriving 50 ms before the first drop lands is Good, not Perfect.
+	d := l.Drops[0]
+	x := (float64(d.Lane) + 0.5) / CauldronLanes
+	if g := CauldronGrade(d, []Input{{T: d.Start + d.FallMs - 50, X: x}}); g != Good {
+		t.Fatalf("late arrival graded %v", g)
+	}
+	if g := CauldronGrade(d, []Input{{T: d.Start + d.FallMs + 50, X: x}}); g != Miss && d.Lane != 1 {
+		t.Fatalf("arriving after landing graded %v", g)
+	}
+}
+
+func TestCauldronGolden(t *testing.T) {
+	l := NewLayout(Cauldron, 777)
+	if d := l.Drops[3]; d.Start != 1939.6046601328999 || d.Lane != 2 || !l.Drops[2].Bad {
+		t.Fatalf("cauldron layout changed: %+v", l.Drops)
 	}
 }
