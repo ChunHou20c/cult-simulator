@@ -1,7 +1,7 @@
 {
-  "schema": "1.2",
+  "schema": "1.4",
   "id": "synanon",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "difficulty": "easy",
   "names": "real",
   "theme": {
@@ -65,9 +65,11 @@
     {
       "id": "open_rehab_house",
       "slot": "work",
-      "game": "timing",
+      "game": "whack",
       "skin": {
-        "zone": "📦"
+        "target": "📦",
+        "decoy": "👮",
+        "bonus": "💰"
       },
       "energy": 2,
       "cooldownSec": 60,

@@ -19,6 +19,19 @@ const sn = layout("snuff", 777).candles[2];
 if (sn.start !== 1580.9381357906386 || sn.x !== 0.2228718707889797) { console.error("snuff layout mismatch", sn); ok = false; }
 const sl = layout("snuff", 99);
 if (score("snuff", 99, sl.candles.map((c) => ({ t: c.start + 100, x: c.x, y: c.y }))).q !== 1) { console.error("perfect snuff round did not score 1"); ok = false; }
+const wl = layout("whack", 777), wm = wl.moles[3];
+if (wl.mode !== 2 || wl.moles.length !== 12 || wm.hole !== 6 || wm.start !== 1772.7272727272727 || wm.upMs !== 694.5454545454545 || wl.lengthMs !== 5320) { console.error("whack layout mismatch", wl.mode, wm, wl.lengthMs); ok = false; }
+for (let seed = 1; seed < 60; seed++) {
+  const w = layout("whack", seed);
+  let last = -1;
+  const taps = w.moles.filter((m) => m.kind !== 1).map((m) => {
+    let t = m.start + 100;
+    if (t - last < 50) t = last + 60;
+    last = t;
+    return { t, x: [0.2, 0.5, 0.8][m.hole % 3], y: [0.3, 0.55, 0.8][Math.trunc(m.hole / 3)] };
+  });
+  if (score("whack", seed, taps).q !== 1) { console.error("perfect whack round did not score 1", seed); ok = false; break; }
+}
 const perfect = score("beat", 12345, b.beats.map((t) => ({ t })));
 if (perfect.q !== 1) { console.error("perfect beat round did not score 1", perfect); ok = false; }
 console.log(ok ? "minigame mirror matches the server" : "MISMATCH");

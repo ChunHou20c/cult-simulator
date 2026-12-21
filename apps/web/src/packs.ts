@@ -1,6 +1,7 @@
 // Pack loader: turns any cult's manifest and strings into what the screens
 // need. Packs come from their hashed asset URL when the server names one,
 // otherwise from the get_pack RPC. Nothing here knows a specific cult.
+import type { GameId } from "./minigame/core";
 import { rpc } from "./net";
 import type { SceneDef } from "./Room3D";
 import type { OutfitDef } from "./outfit";
@@ -15,7 +16,7 @@ export type IconKind = Slot | "evidence" | "family" | "journalist" | "refuse";
 export interface ActionDef {
   id: string; energy?: number; cooldownSec?: number; requires?: string;
   /** Schema 1.1: which of the three icon buttons, its mini game and what the game shows. */
-  slot?: Slot; game?: "flick" | "timing" | "beat" | "snuff"; skin?: { target?: string; item?: string; zone?: string };
+  slot?: Slot; game?: GameId; skin?: { target?: string; item?: string; zone?: string; decoy?: string; bonus?: string };
   /** Client only: the icon, for actions that are not in a slot (defector actions). */
   icon?: IconKind;
 }

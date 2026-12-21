@@ -3,7 +3,7 @@
 // sends them. Grades shown here are a preview; the server scores the inputs.
 import { useEffect, useRef, useState } from "react";
 import { finishRound } from "../game";
-import { FLICK_X, FLICK_Y, FLICK_SPEED, flickGrade, layout, needle, SNUFF_RING, SNUFF_SPOTS, snuffGrade, snuffHit, spaced, strangerX, timingGrade, type Input, type Layout } from "../minigame/core";
+import { FLICK_X, FLICK_Y, FLICK_SPEED, flickGrade, layout, MOLE_BONUS, MOLE_DECOY, needle, SNUFF_RING, SNUFF_SPOTS, snuffGrade, snuffHit, spaced, strangerX, timingGrade, WHACK_COLS, WHACK_ROWS, whackGrade, whackHit, type Input, type Layout } from "../minigame/core";
 import { iconOf, type ActionDef } from "../packs";
 import type { Round } from "../store";
 import { gradeMark, SlotIcon } from "./SlotIcon";
@@ -19,6 +19,7 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
   const down = useRef<{ x: number; y: number } | null>(null);
   const done = useRef(false);
   const out = useRef<boolean[]>((l.candles ?? []).map(() => false)); // snuff: candles already out
+  const hit = useRef<(number | null)[]>((l.moles ?? []).map(() => null)); // whack: when each pop was hit
   const t = performance.now() - round.at;
 
   const finish = (skip = false) => {
@@ -38,6 +39,7 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
       if (l.game === "flick" && used >= 3 && now > inputs.current[inputs.current.length - 1].t + 700) return finish();
       if (l.game === "beat" && now > l.beats![5] + 260) return finish();
       if (l.game === "snuff" && out.current.every(Boolean)) return finish();
+      if (l.game === "whack" && l.moles!.every((m, k) => m.kind === MOLE_DECOY || hit.current[k] !== null) && now > Math.max(...hit.current.map((h) => h ?? 0)) + 500) return finish();
       frame((n) => n + 1);
       raf = requestAnimationFrame(loop);
     };
@@ -66,6 +68,19 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
       const k = snuffHit(l, out.current, i);
       if (k >= 0) out.current[k] = true;
       setPops((ps) => [...ps, { x: p.x, y: p.y - 0.06, g: k >= 0 ? snuffGrade(l.candles![k], at) : 0, at: performance.now() }]);
+      return;
+    }
+    if (l.game === "whack") {
+      const kept = spaced("whack", inputs.current);
+      const i = { t: at, x: p.x, y: p.y };
+      inputs.current.push(i);
+      if (spaced("whack", inputs.current).length === kept.length) return;
+      const k = whackHit(l, hit.current.map((h) => h !== null), i);
+      if (k >= 0) hit.current[k] = at;
+      const m = k >= 0 ? l.moles![k] : null;
+      const g = !m || m.kind === MOLE_DECOY ? 0 : whackGrade(m, at);
+      // A tap that misses every hole or pop shows no mark: only hits and decoys answer.
+      if (m) setPops((ps) => [...ps, { x: WHACK_COLS[m.hole % 3], y: WHACK_ROWS[Math.trunc(m.hole / 3)] - 0.1, g, at: performance.now() }]);
       return;
     }
     const kept = spaced(l.game, inputs.current);
@@ -117,6 +132,7 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
         {l.game === "timing" && <Timing l={l} t={t} next={spaced("timing", inputs.current).length} skin={skin} />}
         {l.game === "beat" && <Beat l={l} t={t} skin={skin} />}
         {l.game === "snuff" && <Snuff l={l} t={t} out={out.current} />}
+        {l.game === "whack" && <Whack l={l} t={t} hit={hit.current} skin={skin} />}
         {pops.filter((p) => now >= p.at && now - p.at < 700).map((p, i) => (
           <text key={i} x={p.x * 100} y={p.y * 100 - (now - p.at) / 60} className={`mg-pop g${Math.round(p.g * 10)}`} textAnchor="middle">{gradeMark(p.g)}</text>
         ))}
@@ -210,6 +226,48 @@ function Snuff({ l, t, out }: { l: Layout; t: number; out: boolean[] }) {
         );
       })}
       <text x={50} y={53} textAnchor="middle" className="mg-count">{out.filter(Boolean).length}/{out.length}</text>
+    </g>
+  );
+}
+
+// Whack: things pop out of a 3x3 grid of holes; tap them before they duck
+// back, leave the decoys alone, and catch the one quick bonus. Each round is
+// one of three modes (steady, pairs, rush), named at the start.
+const WHACK_MODE_NAME = ["Steady", "Pairs!", "Rush!"];
+const RISE_MS = 110;
+
+function Whack({ l, t, hit, skin }: { l: Layout; t: number; hit: (number | null)[]; skin: ActionDef["skin"] & {} }) {
+  const holes = Array.from({ length: 9 }, (_, h) => ({ x: WHACK_COLS[h % 3] * 100, y: WHACK_ROWS[Math.trunc(h / 3)] * 100 }));
+  const got = l.moles!.reduce((a, m, k) => a + (m.kind !== MOLE_DECOY && hit[k] !== null ? 1 : 0), 0);
+  const of = l.moles!.filter((m) => m.kind !== MOLE_DECOY).length;
+  return (
+    <g>
+      <defs>
+        {holes.map((p, h) => (
+          <clipPath key={h} id={`mg-hole-${h}`}><rect x={p.x - 13} y={p.y - 24} width={26} height={25.5} /></clipPath>
+        ))}
+      </defs>
+      {holes.map((p, h) => <ellipse key={h} cx={p.x} cy={p.y} rx={10} ry={3.6} className="mg-hole" />)}
+      {l.moles!.map((m, k) => {
+        const age = t - m.start;
+        const h = hit[k];
+        const gone = h !== null ? t - h : -1;
+        if (age < 0 || (h === null && age > m.upMs) || gone > 220) return null;
+        // Rise at the start, sink at the end; a hit squashes it down.
+        let rise = Math.min(1, age / RISE_MS, (m.upMs - age) / RISE_MS);
+        if (h !== null) rise = Math.max(0, 1 - gone / 220);
+        const p = holes[m.hole];
+        const face = m.kind === MOLE_DECOY ? skin.decoy ?? "👮" : m.kind === MOLE_BONUS ? skin.bonus ?? "💰" : skin.target ?? "🙋";
+        return (
+          <g key={k} clipPath={`url(#mg-hole-${m.hole})`}>
+            {m.kind === MOLE_BONUS && h === null && <circle cx={p.x} cy={p.y - 6 + 13 * (1 - rise)} r={8.5} className="mg-bonus" />}
+            <text x={p.x} y={p.y - 1.5 + 13 * (1 - rise)} textAnchor="middle" className={`mg-mole${h !== null ? " mg-bonked" : ""}`}>{face}</text>
+          </g>
+        );
+      })}
+      {holes.map((p, h) => <path key={h} d={`M${p.x - 10} ${p.y} A10 3.6 0 0 0 ${p.x + 10} ${p.y}`} className="mg-hole-lip" />)}
+      {t < 900 && <text x={50} y={12} textAnchor="middle" className="mg-mode" opacity={Math.min(1, (900 - t) / 300)}>{WHACK_MODE_NAME[l.mode ?? 0]}</text>}
+      <text x={92} y={96} textAnchor="end" className="mg-count">{got}/{of}</text>
     </g>
   );
 }

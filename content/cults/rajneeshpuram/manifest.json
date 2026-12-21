@@ -1,7 +1,7 @@
 {
-  "schema": "1.2",
+  "schema": "1.4",
   "id": "rajneeshpuram",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "difficulty": "medium",
   "names": "real",
   "theme": {
@@ -66,9 +66,11 @@
     {
       "id": "build_on_ranch",
       "slot": "work",
-      "game": "timing",
+      "game": "whack",
       "skin": {
-        "zone": "🔨"
+        "target": "🪵",
+        "decoy": "👮",
+        "bonus": "🏗️"
       },
       "energy": 2,
       "cooldownSec": 60,

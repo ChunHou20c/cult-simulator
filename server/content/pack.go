@@ -11,7 +11,7 @@ import (
 // understands. Within major 1 changes are additive only.
 const (
 	SchemaMajor = 1
-	SchemaMinor = 3
+	SchemaMinor = 4
 )
 
 // Core stats every cult has. Packs may add their own.
