@@ -3,23 +3,36 @@
 // server re-scores the raw inputs itself and its number is the one applied.
 // Keep the two in step; scripts/check-minigame.mjs compares golden values.
 
-export type GameId = "flick" | "timing" | "beat" | "snuff" | "cauldron";
-export const CATALOG: GameId[] = ["flick", "timing", "beat", "snuff", "cauldron"];
+export type GameId = "flick" | "timing" | "beat" | "snuff" | "whack" | "cauldron";
+export const CATALOG: GameId[] = ["flick", "timing", "beat", "snuff", "whack", "cauldron"];
 
 export interface Input { t: number; x?: number; y?: number }
 export interface Stranger { y: number; x0: number; dir: number; speed: number; start: number }
 export interface Zone { c: number; w: number }
 export interface Candle { x: number; y: number; start: number; burnMs: number }
 export interface Drop { lane: number; start: number; fallMs: number; bad?: boolean }
-export interface Layout { game: GameId; lengthMs: number; strangers?: Stranger[]; zones?: Zone[]; periodMs?: number; beats?: number[]; candles?: Candle[]; drops?: Drop[] }
+/** A pop: hole 0..8 (row by row on a 3x3 grid), up from start for upMs; kind 0 normal, 1 decoy, 2 bonus. */
+export interface Mole { hole: number; start: number; upMs: number; kind: number }
+export interface Layout { game: GameId; lengthMs: number; strangers?: Stranger[]; zones?: Zone[]; periodMs?: number; beats?: number[]; candles?: Candle[]; mode?: number; moles?: Mole[]; drops?: Drop[] }
 
 export const SKIP_QUALITY = 0.5;
 export const MISS = 0, GOOD = 0.6, PERFECT = 1;
 export const FLICK_X = 0.5, FLICK_Y = 0.92, FLICK_SPEED = 1.8;
 export const MAX_INPUTS = 60, CAULDRON_GAP = 40;
-const GAP: Record<GameId, number> = { flick: 250, timing: 200, beat: 80, snuff: 60, cauldron: CAULDRON_GAP };
+const GAP: Record<GameId, number> = { flick: 250, timing: 200, beat: 80, snuff: 60, whack: 50, cauldron: CAULDRON_GAP };
 export const SNUFF_SPOTS = 6, SNUFF_LIGHTS = 6, SNUFF_RING = 0.32, SNUFF_REACH = 0.12, SNUFF_BURN_MS = 1300;
 export const CAULDRON_LANES = 3, CAULDRON_DROPS = 9, CAULDRON_BAD = 2, CAULDRON_EARLY = 150, CAULDRON_MIDDLE = 2;
+
+export const WHACK_STEADY = 0, WHACK_PAIRS = 1, WHACK_RUSH = 2;
+export const MOLE_NORMAL = 0, MOLE_DECOY = 1, MOLE_BONUS = 2;
+export const WHACK_COLS = [0.2, 0.5, 0.8], WHACK_ROWS = [0.3, 0.55, 0.8];
+const WHACK_DECOY_CHANCE = 0.25, WHACK_REACH_X = 0.13, WHACK_REACH_Y = 0.11, WHACK_DECOY_COST = 1, WHACK_EMPTY_COST = 0.25;
+// Per mode: pops per round, pops per group, up time and gap between groups at the start and end (ms).
+const WHACK_MODES = [
+  { n: 9, size: 1, up0: 1000, up1: 720, gap0: 560, gap1: 420 },
+  { n: 10, size: 2, up0: 1100, up1: 800, gap0: 900, gap1: 700 },
+  { n: 12, size: 1, up0: 760, up1: 520, gap0: 400, gap1: 300 },
+];
 
 export const gain = (q: number) => 0.6 + 0.8 * clamp01(q);
 export const heat = (q: number) => 1.3 - 0.6 * clamp01(q);
@@ -87,6 +100,33 @@ export function layout(game: GameId, seed: number): Layout {
     }
     const last = drops[CAULDRON_DROPS - 1];
     return { game, drops, lengthMs: last.start + last.fallMs + 300 };
+  }
+  if (game === "whack") {
+    const mode = Math.trunc(r() * 3);
+    const m = WHACK_MODES[mode];
+    const groups = Math.trunc(m.n / m.size);
+    const busy = new Array(9).fill(0);
+    const moles: Mole[] = [];
+    let at = 600, end = 0;
+    for (let g = 0; g < groups; g++) {
+      const f = g / (groups - 1);
+      const up = m.up0 + (m.up1 - m.up0) * f;
+      for (let j = 0; j < m.size; j++) {
+        let h = Math.trunc(r() * 9);
+        while (busy[h] > at) h = (h + 1) % 9;
+        busy[h] = at + up + 200;
+        const kind = r() < WHACK_DECOY_CHANCE && g > 0 ? MOLE_DECOY : MOLE_NORMAL;
+        moles.push({ hole: h, start: at, upMs: up, kind });
+        end = Math.max(end, at + up);
+      }
+      at += m.gap0 + (m.gap1 - m.gap0) * f;
+    }
+    // The bonus is the first non-decoy at or after a random pop.
+    let b = Math.trunc(r() * moles.length);
+    while (moles[b].kind === MOLE_DECOY) b = (b + 1) % moles.length;
+    moles[b].kind = MOLE_BONUS;
+    moles[b].upMs *= 0.7;
+    return { game, mode, moles, lengthMs: end + 300 };
   }
   const interval = 500 + Math.floor(r() * 5) * 40;
   const beats = Array.from({ length: 6 }, (_, j) => 1200 + j * interval);
@@ -157,6 +197,24 @@ export function cauldronGrade(d: Drop, inputs: Input[]): number {
   return land - since >= CAULDRON_EARLY ? PERFECT : GOOD;
 }
 
+/** The hole a tap lands in, or -1 between holes. */
+export function whackHole(x: number, y: number): number {
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    if (Math.abs(x - WHACK_COLS[c]) <= WHACK_REACH_X && Math.abs(y - WHACK_ROWS[r]) <= WHACK_REACH_Y) return r * 3 + c;
+  }
+  return -1;
+}
+
+/** The pop, not yet hit, that is up in the tapped hole, or -1. */
+export function whackHit(l: Layout, hit: boolean[], i: Input): number {
+  const h = whackHole(i.x ?? 0, i.y ?? 0);
+  if (h < 0) return -1;
+  return l.moles!.findIndex((m, k) => !hit[k] && m.hole === h && i.t >= m.start && i.t <= m.start + m.upMs);
+}
+
+export const whackGrade = (m: Mole, t: number) => (t - m.start <= m.upMs * 0.6 ? PERFECT : GOOD);
+export const moleWeight = (m: Mole) => (m.kind === MOLE_DECOY ? 0 : m.kind === MOLE_BONUS ? 2 : 1);
+
 /** Drops inputs closer than the game's gap to the last kept one, like the server. */
 export function spaced(game: GameId, inputs: Input[]): Input[] {
   const out: Input[] = [];
@@ -198,6 +256,21 @@ export function score(game: GameId, seed: number, inputs: Input[]): { q: number;
       caught += g;
     }
     return { q: clamp01((caught - 0.5 * bad) / grades.length), grades };
+  }
+  if (game === "whack") {
+    const grades = l.moles!.map(() => 0);
+    const hit = l.moles!.map(() => false);
+    let sum = 0, cost = 0;
+    for (const i of inp) {
+      const k = whackHit(l, hit, i);
+      if (k < 0) { cost += WHACK_EMPTY_COST; continue; }
+      hit[k] = true;
+      if (l.moles![k].kind === MOLE_DECOY) { cost += WHACK_DECOY_COST; continue; }
+      grades[k] = whackGrade(l.moles![k], i.t);
+      sum += grades[k] * moleWeight(l.moles![k]);
+    }
+    const total = l.moles!.reduce((a, m) => a + moleWeight(m), 0);
+    return { q: clamp01((sum - cost) / total), grades };
   }
   const beats = l.beats!;
   const grades = beats.map(() => 0);

@@ -20,11 +20,12 @@ const (
 	Timing   = "timing"   // tap when the needle is in the zone
 	Beat     = "beat"     // tap on the beat
 	Snuff    = "snuff"    // tap candles out as they are lit (refusing the forbidden rite)
+	Whack    = "whack"    // whack-a-mole: tap what pops up, leave the decoys alone
 	Cauldron = "cauldron" // move a cauldron between lanes to catch falling ingredients
 )
 
 // Catalog lists every game the engine knows.
-var Catalog = []string{Flick, Timing, Beat, Snuff, Cauldron}
+var Catalog = []string{Flick, Timing, Beat, Snuff, Whack, Cauldron}
 
 // Known reports whether id is a catalog game.
 func Known(id string) bool {
@@ -103,6 +104,16 @@ type Drop struct {
 	Bad    bool    `json:"bad,omitempty"`
 }
 
+// Mole pops out of hole Hole (0..8, row by row on a 3x3 grid) at Start ms
+// and ducks back after UpMs. Kind is MoleNormal, MoleDecoy (don't tap) or
+// MoleBonus (worth double, up for less time).
+type Mole struct {
+	Hole  int     `json:"hole"`
+	Start float64 `json:"start"`
+	UpMs  float64 `json:"upMs"`
+	Kind  int     `json:"kind"`
+}
+
 // Layout is everything a round shows, decided by the seed.
 type Layout struct {
 	Game      string     `json:"game"`
@@ -113,6 +124,8 @@ type Layout struct {
 	Beats     []float64  `json:"beats,omitempty"`
 	Candles   []Candle   `json:"candles,omitempty"`
 	Drops     []Drop     `json:"drops,omitempty"`
+	Mode      int        `json:"mode,omitempty"`
+	Moles     []Mole     `json:"moles,omitempty"`
 }
 
 // Flick tuning: the flyer leaves from (FlickX, FlickY) at FlickSpeed.
@@ -124,6 +137,7 @@ const (
 	timingGap   = 200.0
 	beatGap     = 80.0
 	snuffGap    = 60.0
+	whackGap    = 50.0
 	cauldronGap = 40.0
 )
 
@@ -138,6 +152,39 @@ const (
 	CauldronEarly  = 150.0
 	CauldronMiddle = 2
 )
+
+// Whack tuning. A round picks one of three modes, so rounds feel different:
+// steady (one at a time), pairs (two at once) or rush (many, fast). Any pop
+// after the first group may be a decoy; one pop is a short-lived bonus.
+const (
+	WhackSteady = 0
+	WhackPairs  = 1
+	WhackRush   = 2
+
+	MoleNormal = 0
+	MoleDecoy  = 1
+	MoleBonus  = 2
+
+	WhackDecoyChance = 0.25
+	WhackReachX      = 0.13
+	WhackReachY      = 0.11
+	whackDecoyCost   = 1.0
+	whackEmptyCost   = 0.25
+)
+
+// WhackCols and WhackRows are the hole centres in field units.
+var (
+	WhackCols = [3]float64{0.2, 0.5, 0.8}
+	WhackRows = [3]float64{0.3, 0.55, 0.8}
+)
+
+// whackModes: pops per round, pops per group, up time and gap between
+// groups at the round's start and end (ms).
+var whackModes = [3]struct{ n, size, up0, up1, gap0, gap1 float64 }{
+	{9, 1, 1000, 720, 560, 420},
+	{10, 2, 1100, 800, 900, 700},
+	{12, 1, 760, 520, 400, 300},
+}
 
 // Snuff tuning: SnuffSpots candles stand on a ring of radius SnuffRing
 // around the field's centre; SnuffLights of them are lit in turn; a tap
@@ -243,6 +290,39 @@ func NewLayout(game string, seed uint32) Layout {
 		}
 		last := l.Drops[CauldronDrops-1]
 		l.LengthMs = last.Start + last.FallMs + 300
+		return l
+	case Whack:
+		l := Layout{Game: game, Mode: int(r.next() * 3)}
+		m := whackModes[l.Mode]
+		groups := int(m.n / m.size)
+		var busy [9]float64
+		at, end := 600.0, 0.0
+		for g := 0; g < groups; g++ {
+			f := float64(g) / float64(groups-1)
+			up := m.up0 + (m.up1-m.up0)*f
+			for j := 0; j < int(m.size); j++ {
+				h := int(r.next() * 9)
+				for busy[h] > at {
+					h = (h + 1) % 9
+				}
+				busy[h] = at + up + 200
+				kind := MoleNormal
+				if r.next() < WhackDecoyChance && g > 0 {
+					kind = MoleDecoy
+				}
+				l.Moles = append(l.Moles, Mole{Hole: h, Start: at, UpMs: up, Kind: kind})
+				end = math.Max(end, at+up)
+			}
+			at += m.gap0 + (m.gap1-m.gap0)*f
+		}
+		// The bonus is the first non-decoy at or after a random pop.
+		b := int(r.next() * float64(len(l.Moles)))
+		for l.Moles[b].Kind == MoleDecoy {
+			b = (b + 1) % len(l.Moles)
+		}
+		l.Moles[b].Kind = MoleBonus
+		l.Moles[b].UpMs *= 0.7
+		l.LengthMs = end + 300
 		return l
 	}
 	return Layout{Game: game}
@@ -372,6 +452,30 @@ func Score(game string, seed uint32, inputs []Input, elapsedMs float64) (q float
 			caught += g
 		}
 		return clamp01((caught - 0.5*float64(bad)) / float64(good)), grades, true
+	case Whack:
+		in = spaced(in, whackGap)
+		grades = make([]float64, len(l.Moles))
+		hit := make([]bool, len(l.Moles))
+		sum, cost := 0.0, 0.0
+		for _, i := range in {
+			k := WhackHit(l, hit, i)
+			if k < 0 {
+				cost += whackEmptyCost
+				continue
+			}
+			hit[k] = true
+			if l.Moles[k].Kind == MoleDecoy {
+				cost += whackDecoyCost
+				continue
+			}
+			grades[k] = WhackGrade(l.Moles[k], i.T)
+			sum += grades[k] * MoleWeight(l.Moles[k])
+		}
+		total := 0.0
+		for _, m := range l.Moles {
+			total += MoleWeight(m)
+		}
+		return clamp01((sum - cost) / total), grades, true
 	}
 	return SkipQuality, nil, false
 }
@@ -424,6 +528,51 @@ func SnuffHit(l Layout, out []bool, i Input) int {
 		}
 	}
 	return best
+}
+
+// WhackHole is the hole a tap at (X, Y) lands in, or -1 between holes.
+func WhackHole(x, y float64) int {
+	for r, cy := range WhackRows {
+		for c, cx := range WhackCols {
+			if math.Abs(x-cx) <= WhackReachX && math.Abs(y-cy) <= WhackReachY {
+				return r*3 + c
+			}
+		}
+	}
+	return -1
+}
+
+// WhackHit is the pop, not yet hit, that is up in the tapped hole, or -1.
+func WhackHit(l Layout, hit []bool, i Input) int {
+	h := WhackHole(i.X, i.Y)
+	if h < 0 {
+		return -1
+	}
+	for k, m := range l.Moles {
+		if !hit[k] && m.Hole == h && i.T >= m.Start && i.T <= m.Start+m.UpMs {
+			return k
+		}
+	}
+	return -1
+}
+
+// WhackGrade: a hit in the first 60% of the pop's time up is Perfect.
+func WhackGrade(m Mole, t float64) float64 {
+	if t-m.Start <= m.UpMs*0.6 {
+		return Perfect
+	}
+	return Good
+}
+
+// MoleWeight is what a pop counts for: decoys nothing, the bonus double.
+func MoleWeight(m Mole) float64 {
+	switch m.Kind {
+	case MoleDecoy:
+		return 0
+	case MoleBonus:
+		return 2
+	}
+	return 1
 }
 
 // SnuffGrade: out in the first half of its burn is Perfect, later is Good.

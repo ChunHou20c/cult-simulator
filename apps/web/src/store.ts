@@ -1,4 +1,5 @@
 // One store shared by React and the Pixi scene.
+import type { GameId } from "./minigame/core";
 import { create } from "zustand";
 import type { Pack, PackInfo, CompoundLayout } from "./packs";
 
@@ -69,7 +70,7 @@ export type Screen = "gate" | "lobby" | "compound" | "end" | "summary" | "archiv
 export interface Pending { seq: number; action: string }
 
 /** An open mini game round, as the server handed it out. */
-export interface Round { seq: number; nonce: string; seed: number; game: "flick" | "timing" | "beat" | "snuff" | "cauldron"; action: string; at: number }
+export interface Round { seq: number; nonce: string; seed: number; game: GameId; action: string; at: number }
 
 interface State {
   screen: Screen;

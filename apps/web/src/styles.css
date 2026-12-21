@@ -242,6 +242,12 @@ button.danger { color: var(--bad); }
 .mg-brew { fill: var(--accent, #7fbf5a); opacity: 0.85; }
 .mg-bubble { fill: var(--accent, #9fdc7a); }
 .mg-bad { fill: rgba(229,115,115,0.18); stroke: rgba(229,115,115,0.7); stroke-width: 0.5; }
+.mg-hole { fill: #0d0b09; stroke: rgba(255,255,255,0.08); stroke-width: 0.5; }
+.mg-hole-lip { fill: none; stroke: rgba(216,178,90,0.35); stroke-width: 1.2; }
+.mg-bonus { fill: rgba(255,226,140,0.18); stroke: #ffe28c; stroke-width: 0.8; }
+.mg-mole { font-size: 12px; }
+.mg-bonked { opacity: 0.6; }
+.mg-mode { font-size: 6px; font-weight: 700; fill: var(--accent, #d8b25a); letter-spacing: 0.5px; }
 .mg-pop.g10 { fill: #ffe28c; }
 .mg-pop.g6 { fill: #8bc48a; }
 .mg-pop.g0 { fill: #e57373; }

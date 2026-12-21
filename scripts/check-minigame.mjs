@@ -25,6 +25,19 @@ let prevLand = 0;
 const cin = [];
 for (const d of cd) { if (!d.bad) cin.push({ t: prevLand + 1, x: (d.lane + 0.5) / 3 }); prevLand = d.start + d.fallMs; }
 if (score("cauldron", 777, cin).q !== 1) { console.error("perfect cauldron round did not score 1"); ok = false; }
+const wl = layout("whack", 777), wm = wl.moles[3];
+if (wl.mode !== 2 || wl.moles.length !== 12 || wm.hole !== 6 || wm.start !== 1772.7272727272727 || wm.upMs !== 694.5454545454545 || wl.lengthMs !== 5320) { console.error("whack layout mismatch", wl.mode, wm, wl.lengthMs); ok = false; }
+for (let seed = 1; seed < 60; seed++) {
+  const w = layout("whack", seed);
+  let last = -1;
+  const taps = w.moles.filter((m) => m.kind !== 1).map((m) => {
+    let t = m.start + 100;
+    if (t - last < 50) t = last + 60;
+    last = t;
+    return { t, x: [0.2, 0.5, 0.8][m.hole % 3], y: [0.3, 0.55, 0.8][Math.trunc(m.hole / 3)] };
+  });
+  if (score("whack", seed, taps).q !== 1) { console.error("perfect whack round did not score 1", seed); ok = false; break; }
+}
 const perfect = score("beat", 12345, b.beats.map((t) => ({ t })));
 if (perfect.q !== 1) { console.error("perfect beat round did not score 1", perfect); ok = false; }
 console.log(ok ? "minigame mirror matches the server" : "MISMATCH");

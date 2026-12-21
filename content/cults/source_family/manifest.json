@@ -1,7 +1,7 @@
 {
-  "schema": "1.2",
+  "schema": "1.4",
   "id": "source_family",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "difficulty": "tutorial",
   "names": "real",
   "theme": {
@@ -64,9 +64,11 @@
     {
       "id": "run_restaurant",
       "slot": "work",
-      "game": "timing",
+      "game": "whack",
       "skin": {
-        "zone": "🍳"
+        "target": "🍽️",
+        "decoy": "🕵️",
+        "bonus": "⭐"
       },
       "energy": 2,
       "cooldownSec": 60,
