@@ -9,7 +9,7 @@
   "action.light_lantern": "Light a lantern",
   "action.light_lantern.desc": "Guide a lost traveller into the valley. Adds followers and a little scrutiny; new faces ease paranoia.",
   "action.bring_harvest": "Bring in the harvest",
-  "action.bring_harvest.desc": "Work the fields. Adds funds and a little devotion.",
+  "action.bring_harvest.desc": "Gather the harvest into the cauldron and keep the pests out. Adds funds and a little devotion.",
   "action.cast_effigy": "Cast an effigy",
   "action.cast_effigy.desc": "Give a straw figure to the fire. Raises devotion and loyalty and hides the circle from outsiders, but feeds the zealots' paranoia.",
   "codex.fall.winter": "The stores ran out before winter and the faithful drifted down the mountain road. (Game ending.)"

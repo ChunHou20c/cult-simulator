@@ -3,7 +3,7 @@
 // sends them. Grades shown here are a preview; the server scores the inputs.
 import { useEffect, useRef, useState } from "react";
 import { finishRound } from "../game";
-import { FLICK_X, FLICK_Y, FLICK_SPEED, flickGrade, layout, MOLE_BONUS, MOLE_DECOY, needle, SNUFF_RING, SNUFF_SPOTS, snuffGrade, snuffHit, spaced, strangerX, timingGrade, WHACK_COLS, WHACK_ROWS, whackGrade, whackHit, type Input, type Layout } from "../minigame/core";
+import { CAULDRON_GAP, CAULDRON_LANES, MAX_INPUTS, cauldronAt, cauldronGrade, cauldronLane, FLICK_X, FLICK_Y, FLICK_SPEED, flickGrade, layout, MOLE_BONUS, MOLE_DECOY, needle, SNUFF_RING, SNUFF_SPOTS, snuffGrade, snuffHit, spaced, strangerX, timingGrade, WHACK_COLS, WHACK_ROWS, whackGrade, whackHit, type Drop, type Input, type Layout } from "../minigame/core";
 import { iconOf, type ActionDef } from "../packs";
 import type { Round } from "../store";
 import { gradeMark, SlotIcon } from "./SlotIcon";
@@ -39,12 +39,52 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
       if (l.game === "flick" && used >= 3 && now > inputs.current[inputs.current.length - 1].t + 700) return finish();
       if (l.game === "beat" && now > l.beats![5] + 260) return finish();
       if (l.game === "snuff" && out.current.every(Boolean)) return finish();
+      if (l.game === "cauldron") {
+        moveCauldron(laneX(want.current)); // retry a move dropped for coming too soon after the last
+        landDrops(now);
+      }
       if (l.game === "whack" && l.moles!.every((m, k) => m.kind === MOLE_DECOY || hit.current[k] !== null) && now > Math.max(...hit.current.map((h) => h ?? 0)) + 500) return finish();
       frame((n) => n + 1);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Cauldron: show a grade as each drop lands (a bad one only when caught).
+  const landed = useRef(0);
+  const landDrops = (now: number) => {
+    const drops = l.drops!;
+    while (landed.current < drops.length && drops[landed.current].start + drops[landed.current].fallMs <= now) {
+      const d = drops[landed.current++];
+      const g = cauldronGrade(d, spaced("cauldron", inputs.current));
+      if (d.bad && g === 0) continue;
+      setPops((ps) => [...ps, { x: laneX(d.lane), y: 0.72, g: d.bad ? 0 : g, at: performance.now() }]);
+    }
+  };
+  const want = useRef(1); // the lane the player last asked for
+  const moveCauldron = (x: number) => {
+    const lane = (want.current = cauldronLane(x));
+    const at = performance.now() - round.at;
+    const kept = inputs.current; // every input pushed here is one the server keeps
+    const last = kept[kept.length - 1];
+    if (cauldronAt(kept, at).lane === lane) return;
+    // Too soon after the last move, or out of moves (the server rejects a
+    // round with more than MAX_INPUTS): the frame loop retries.
+    if ((last && at - last.t < CAULDRON_GAP) || kept.length >= MAX_INPUTS) return;
+    inputs.current.push({ t: at, x: laneX(lane) });
+  };
+  const dragging = useRef(false);
+  useEffect(() => {
+    if (l.game !== "cauldron") return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const { lane } = cauldronAt(spaced("cauldron", inputs.current), Infinity);
+      moveCauldron(laneX(Math.max(0, Math.min(CAULDRON_LANES - 1, lane + (e.key === "ArrowLeft" ? -1 : 1)))));
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
   }, []);
 
   const toUnits = (e: React.PointerEvent) => {
@@ -58,6 +98,11 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
     const p = toUnits(e);
     if (l.game === "flick") {
       down.current = p;
+      return;
+    }
+    if (l.game === "cauldron") {
+      dragging.current = true;
+      moveCauldron(p.x);
       return;
     }
     if (l.game === "snuff") {
@@ -96,7 +141,15 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
     }
   };
 
+  const onMove = (e: React.PointerEvent) => {
+    if (l.game !== "cauldron" || !dragging.current) return;
+    // A little stickiness at lane edges, so a finger resting on one doesn't jitter.
+    const x = toUnits(e).x;
+    if (Math.abs(x - laneX(want.current)) > 0.5 / CAULDRON_LANES + 0.03) moveCauldron(x);
+  };
+
   const onUp = (e: React.PointerEvent) => {
+    dragging.current = false;
     if (l.game !== "flick" || !down.current) return;
     const at = performance.now() - round.at;
     const p = toUnits(e);
@@ -127,11 +180,12 @@ export function MiniGame({ round, def }: { round: Round; def: ActionDef }) {
         <span className="mg-bar"><span style={{ width: `${Math.min(100, (t / l.lengthMs) * 100)}%` }} /></span>
         <button className="round mg-skip" onClick={() => finish(true)} aria-label="Skip the mini game" title="Skip">⏭</button>
       </div>
-      <svg ref={box} className="mg-field" viewBox="0 0 100 100" onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => (down.current = null)}>
+      <svg ref={box} className="mg-field" viewBox="0 0 100 100" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { down.current = null; dragging.current = false; }}>
         {l.game === "flick" && <Flick l={l} t={t} inputs={spaced("flick", inputs.current)} skin={skin} />}
         {l.game === "timing" && <Timing l={l} t={t} next={spaced("timing", inputs.current).length} skin={skin} />}
         {l.game === "beat" && <Beat l={l} t={t} skin={skin} />}
         {l.game === "snuff" && <Snuff l={l} t={t} out={out.current} />}
+        {l.game === "cauldron" && <Cauldron l={l} t={t} inputs={spaced("cauldron", inputs.current)} skin={skin} />}
         {l.game === "whack" && <Whack l={l} t={t} hit={hit.current} skin={skin} />}
         {pops.filter((p) => now >= p.at && now - p.at < 700).map((p, i) => (
           <text key={i} x={p.x * 100} y={p.y * 100 - (now - p.at) / 60} className={`mg-pop g${Math.round(p.g * 10)}`} textAnchor="middle">{gradeMark(p.g)}</text>
@@ -226,6 +280,71 @@ function Snuff({ l, t, out }: { l: Layout; t: number; out: boolean[] }) {
         );
       })}
       <text x={50} y={53} textAnchor="middle" className="mg-count">{out.filter(Boolean).length}/{out.length}</text>
+    </g>
+  );
+}
+
+// Cauldron: ingredients fall down three lanes; tap or drag (or use the arrow
+// keys) to slide the cauldron under each one, and keep it away from the bad
+// ones. The cauldron glides to its lane on screen, but the server only asks
+// which lane it was in when a drop landed.
+export const laneX = (lane: number) => (lane + 0.5) / CAULDRON_LANES;
+const RIM_Y = 0.82, TOP_Y = 0.04;
+const DEFAULT_ITEMS = ["🌿", "🍄", "🐸", "🦴", "🌶️", "🧄"];
+const graphemes = (s: string) => {
+  const seg = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  return seg ? Array.from(seg.segment(s), (x) => x.segment) : Array.from(s);
+};
+
+function Cauldron({ l, t, inputs, skin }: { l: Layout; t: number; inputs: Input[]; skin: ActionDef["skin"] & {} }) {
+  const items = useRef(skin.item ? graphemes(skin.item) : DEFAULT_ITEMS).current;
+  const shown = useRef({ x: laneX(1), t }).current;
+  // Glide toward the lane the inputs say (about 80 ms to cross one lane).
+  const goal = laneX(cauldronAt(inputs, t).lane);
+  const step = Math.max(0, t - shown.t) / 80 / CAULDRON_LANES;
+  shown.x = Math.abs(goal - shown.x) <= step ? goal : shown.x + Math.sign(goal - shown.x) * step;
+  shown.t = t;
+  const cx = shown.x * 100, cy = RIM_Y * 100;
+  const drops = l.drops!;
+  const good = drops.filter((d) => !d.bad);
+  const caught = good.filter((d) => t >= d.start + d.fallMs && cauldronGrade(d, inputs) > 0).length;
+  let g = 0; // index among good drops, for the ingredient picture
+  return (
+    <g>
+      {[1, 2].map((k) => <line key={k} x1={(k / CAULDRON_LANES) * 100} x2={(k / CAULDRON_LANES) * 100} y1={4} y2={92} className="mg-lane" />)}
+      {drops.map((d: Drop, k) => {
+        const pic = d.bad ? skin.target ?? "☠️" : items[g++ % items.length];
+        const age = t - d.start;
+        if (age < 0) return null;
+        const f = age / d.fallMs;
+        const x = laneX(d.lane) * 100;
+        if (f >= 1) {
+          // Landed: a caught drop vanishes into the brew, a missed one falls past.
+          if (cauldronAt(inputs, d.start + d.fallMs).lane === d.lane) return null;
+          const y = RIM_Y + (f - 1) * (RIM_Y - TOP_Y);
+          if (y > 1.05) return null;
+          return <text key={k} x={x} y={y * 100 + 3} textAnchor="middle" className="mg-emoji drop" opacity={0.35}>{pic}</text>;
+        }
+        const y = TOP_Y + f * f * 0.35 * (RIM_Y - TOP_Y) + f * 0.65 * (RIM_Y - TOP_Y);
+        return (
+          <g key={k} transform={`rotate(${(age / 6) % 360 * (k % 2 ? 1 : -1)} ${x} ${y * 100})`}>
+            {d.bad && <circle cx={x} cy={y * 100} r={6.5} className="mg-bad" />}
+            <text x={x} y={y * 100 + 3.5} textAnchor="middle" className="mg-emoji drop">{pic}</text>
+          </g>
+        );
+      })}
+      <g transform={`translate(${cx} ${cy})`}>
+        <path d="M-12 0 Q-13 12 -6 14 L6 14 Q13 12 12 0 Z" className="mg-pot" />
+        <rect x={-8} y={13} width={2.5} height={4} rx={1} className="mg-pot" />
+        <rect x={5.5} y={13} width={2.5} height={4} rx={1} className="mg-pot" />
+        <ellipse cx={0} cy={0} rx={12.5} ry={3} className="mg-rim" />
+        <ellipse cx={0} cy={0.3} rx={10.5} ry={2} className="mg-brew" />
+        {[0, 1, 2].map((b) => {
+          const ph = ((t / 700 + b / 3) % 1);
+          return <circle key={b} cx={-6 + b * 6} cy={-ph * 5} r={0.8 + ph * 0.8} opacity={1 - ph} className="mg-bubble" />;
+        })}
+      </g>
+      <text x={95} y={8} textAnchor="end" className="mg-count">{caught}/{good.length}</text>
     </g>
   );
 }

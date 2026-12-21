@@ -16,15 +16,16 @@ import (
 
 // Game ids. New games are appended; ids never change meaning.
 const (
-	Flick  = "flick"  // flick a flyer at people walking past
-	Timing = "timing" // tap when the needle is in the zone
-	Beat   = "beat"   // tap on the beat
-	Snuff  = "snuff"  // tap candles out as they are lit (refusing the forbidden rite)
-	Whack  = "whack"  // whack-a-mole: tap what pops up, leave the decoys alone
+	Flick    = "flick"    // flick a flyer at people walking past
+	Timing   = "timing"   // tap when the needle is in the zone
+	Beat     = "beat"     // tap on the beat
+	Snuff    = "snuff"    // tap candles out as they are lit (refusing the forbidden rite)
+	Whack    = "whack"    // whack-a-mole: tap what pops up, leave the decoys alone
+	Cauldron = "cauldron" // move a cauldron between lanes to catch falling ingredients
 )
 
 // Catalog lists every game the engine knows.
-var Catalog = []string{Flick, Timing, Beat, Snuff, Whack}
+var Catalog = []string{Flick, Timing, Beat, Snuff, Whack, Cauldron}
 
 // Known reports whether id is a catalog game.
 func Known(id string) bool {
@@ -94,6 +95,15 @@ type Candle struct {
 	BurnMs float64 `json:"burnMs"`
 }
 
+// Drop falls down Lane from Start ms and reaches the cauldron's rim FallMs
+// later. A Bad drop must be dodged, the rest caught.
+type Drop struct {
+	Lane   int     `json:"lane"`
+	Start  float64 `json:"start"`
+	FallMs float64 `json:"fallMs"`
+	Bad    bool    `json:"bad,omitempty"`
+}
+
 // Mole pops out of hole Hole (0..8, row by row on a 3x3 grid) at Start ms
 // and ducks back after UpMs. Kind is MoleNormal, MoleDecoy (don't tap) or
 // MoleBonus (worth double, up for less time).
@@ -113,20 +123,34 @@ type Layout struct {
 	PeriodMs  float64    `json:"periodMs,omitempty"`
 	Beats     []float64  `json:"beats,omitempty"`
 	Candles   []Candle   `json:"candles,omitempty"`
+	Drops     []Drop     `json:"drops,omitempty"`
 	Mode      int        `json:"mode,omitempty"`
 	Moles     []Mole     `json:"moles,omitempty"`
 }
 
 // Flick tuning: the flyer leaves from (FlickX, FlickY) at FlickSpeed.
 const (
-	FlickX     = 0.5
-	FlickY     = 0.92
-	FlickSpeed = 1.8
-	flickGap   = 250.0
-	timingGap  = 200.0
-	beatGap    = 80.0
-	snuffGap   = 60.0
-	whackGap   = 50.0
+	FlickX      = 0.5
+	FlickY      = 0.92
+	FlickSpeed  = 1.8
+	flickGap    = 250.0
+	timingGap   = 200.0
+	beatGap     = 80.0
+	snuffGap    = 60.0
+	whackGap    = 50.0
+	cauldronGap = 40.0
+)
+
+// Cauldron tuning: CauldronLanes lanes; the cauldron starts in the middle
+// one and moves to the lane of each input (see CauldronLane). CauldronDrops
+// things fall, CauldronBad of them bad. Being in the lane CauldronEarly ms
+// before a drop lands is Perfect, arriving later is Good.
+const (
+	CauldronLanes  = 3
+	CauldronDrops  = 9
+	CauldronBad    = 2
+	CauldronEarly  = 150.0
+	CauldronMiddle = 2
 )
 
 // Whack tuning. A round picks one of three modes, so rounds feel different:
@@ -230,6 +254,42 @@ func NewLayout(game string, seed uint32) Layout {
 		}
 		last := l.Candles[SnuffLights-1]
 		l.LengthMs = last.Start + last.BurnMs + 300
+		return l
+	case Cauldron:
+		l := Layout{Game: game}
+		// Pick which drops are bad: never the first two, never two in a row.
+		bad := map[int]bool{}
+		for len(bad) < CauldronBad {
+			k := 2 + int(r.next()*(CauldronDrops-2))
+			if !bad[k] && !bad[k-1] && !bad[k+1] {
+				bad[k] = true
+			}
+		}
+		prev, middle := 1, 0
+		at := 400.0
+		for k := 0; k < CauldronDrops; k++ {
+			// Each drop is in a different lane from the one before it (so the
+			// first is never in the middle, where the cauldron starts), and
+			// at most CauldronMiddle good drops fall in the middle, so a
+			// cauldron left alone scores well under a skip.
+			lane := int(r.next() * (CauldronLanes - 1))
+			if lane >= prev {
+				lane++
+			}
+			if lane == 1 && !bad[k] {
+				if middle >= CauldronMiddle {
+					lane = 2 - prev
+				} else {
+					middle++
+				}
+			}
+			prev = lane
+			fall := 1500 - 40*float64(k) // later drops fall faster
+			l.Drops = append(l.Drops, Drop{Lane: lane, Start: at, FallMs: fall, Bad: bad[k]})
+			at += 430 + 200*r.next()
+		}
+		last := l.Drops[CauldronDrops-1]
+		l.LengthMs = last.Start + last.FallMs + 300
 		return l
 	case Whack:
 		l := Layout{Game: game, Mode: int(r.next() * 3)}
@@ -376,6 +436,22 @@ func Score(game string, seed uint32, inputs []Input, elapsedMs float64) (q float
 			sum += g
 		}
 		return clamp01((sum - 0.25*float64(extra)) / float64(len(l.Candles))), grades, true
+	case Cauldron:
+		in = spaced(in, cauldronGap)
+		caught, bad, good := 0.0, 0, 0
+		for _, d := range l.Drops {
+			g := CauldronGrade(d, in)
+			if d.Bad {
+				if g > 0 {
+					bad++
+				}
+				continue
+			}
+			good++
+			grades = append(grades, g)
+			caught += g
+		}
+		return clamp01((caught - 0.5*float64(bad)) / float64(good)), grades, true
 	case Whack:
 		in = spaced(in, whackGap)
 		grades = make([]float64, len(l.Moles))
@@ -402,6 +478,41 @@ func Score(game string, seed uint32, inputs []Input, elapsedMs float64) (q float
 		return clamp01((sum - cost) / total), grades, true
 	}
 	return SkipQuality, nil, false
+}
+
+// CauldronLane is the lane an input at x (0..1 across the field) moves the
+// cauldron to.
+func CauldronLane(x float64) int {
+	return int(math.Max(0, math.Min(CauldronLanes-1, math.Floor(x*CauldronLanes))))
+}
+
+// CauldronAt is the cauldron's lane at t ms, and since when it has been
+// there. inputs must be sorted and spaced.
+func CauldronAt(in []Input, t float64) (lane int, since float64) {
+	lane, since = 1, math.Inf(-1)
+	for _, i := range in {
+		if i.T > t {
+			break
+		}
+		if l := CauldronLane(i.X); l != lane {
+			lane, since = l, i.T
+		}
+	}
+	return
+}
+
+// CauldronGrade: is the cauldron under the drop when it lands? In place
+// CauldronEarly ms before is Perfect, later is Good, elsewhere Miss.
+func CauldronGrade(d Drop, in []Input) float64 {
+	land := d.Start + d.FallMs
+	lane, since := CauldronAt(in, land)
+	switch {
+	case lane != d.Lane:
+		return Miss
+	case land-since >= CauldronEarly:
+		return Perfect
+	}
+	return Good
 }
 
 // SnuffHit is the lit, not yet snuffed candle a tap at (X, Y) puts out (the

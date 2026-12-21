@@ -3,22 +3,25 @@
 // server re-scores the raw inputs itself and its number is the one applied.
 // Keep the two in step; scripts/check-minigame.mjs compares golden values.
 
-export type GameId = "flick" | "timing" | "beat" | "snuff" | "whack";
-export const CATALOG: GameId[] = ["flick", "timing", "beat", "snuff", "whack"];
+export type GameId = "flick" | "timing" | "beat" | "snuff" | "whack" | "cauldron";
+export const CATALOG: GameId[] = ["flick", "timing", "beat", "snuff", "whack", "cauldron"];
 
 export interface Input { t: number; x?: number; y?: number }
 export interface Stranger { y: number; x0: number; dir: number; speed: number; start: number }
 export interface Zone { c: number; w: number }
 export interface Candle { x: number; y: number; start: number; burnMs: number }
+export interface Drop { lane: number; start: number; fallMs: number; bad?: boolean }
 /** A pop: hole 0..8 (row by row on a 3x3 grid), up from start for upMs; kind 0 normal, 1 decoy, 2 bonus. */
 export interface Mole { hole: number; start: number; upMs: number; kind: number }
-export interface Layout { game: GameId; lengthMs: number; strangers?: Stranger[]; zones?: Zone[]; periodMs?: number; beats?: number[]; candles?: Candle[]; mode?: number; moles?: Mole[] }
+export interface Layout { game: GameId; lengthMs: number; strangers?: Stranger[]; zones?: Zone[]; periodMs?: number; beats?: number[]; candles?: Candle[]; mode?: number; moles?: Mole[]; drops?: Drop[] }
 
 export const SKIP_QUALITY = 0.5;
 export const MISS = 0, GOOD = 0.6, PERFECT = 1;
 export const FLICK_X = 0.5, FLICK_Y = 0.92, FLICK_SPEED = 1.8;
-const GAP: Record<GameId, number> = { flick: 250, timing: 200, beat: 80, snuff: 60, whack: 50 };
+export const MAX_INPUTS = 60, CAULDRON_GAP = 40;
+const GAP: Record<GameId, number> = { flick: 250, timing: 200, beat: 80, snuff: 60, whack: 50, cauldron: CAULDRON_GAP };
 export const SNUFF_SPOTS = 6, SNUFF_LIGHTS = 6, SNUFF_RING = 0.32, SNUFF_REACH = 0.12, SNUFF_BURN_MS = 1300;
+export const CAULDRON_LANES = 3, CAULDRON_DROPS = 9, CAULDRON_BAD = 2, CAULDRON_EARLY = 150, CAULDRON_MIDDLE = 2;
 
 export const WHACK_STEADY = 0, WHACK_PAIRS = 1, WHACK_RUSH = 2;
 export const MOLE_NORMAL = 0, MOLE_DECOY = 1, MOLE_BONUS = 2;
@@ -74,6 +77,29 @@ export function layout(game: GameId, seed: number): Layout {
     }
     const last = candles[SNUFF_LIGHTS - 1];
     return { game, candles, lengthMs: last.start + last.burnMs + 300 };
+  }
+  if (game === "cauldron") {
+    // Bad drops: never the first two, never two in a row.
+    const bad = new Set<number>();
+    while (bad.size < CAULDRON_BAD) {
+      const k = 2 + Math.trunc(r() * (CAULDRON_DROPS - 2));
+      if (!bad.has(k) && !bad.has(k - 1) && !bad.has(k + 1)) bad.add(k);
+    }
+    const drops: Drop[] = [];
+    let prev = 1, middle = 0, at = 400;
+    for (let k = 0; k < CAULDRON_DROPS; k++) {
+      let lane = Math.trunc(r() * (CAULDRON_LANES - 1));
+      if (lane >= prev) lane++;
+      if (lane === 1 && !bad.has(k)) {
+        if (middle >= CAULDRON_MIDDLE) lane = 2 - prev;
+        else middle++;
+      }
+      prev = lane;
+      drops.push({ lane, start: at, fallMs: 1500 - 40 * k, ...(bad.has(k) ? { bad: true } : {}) });
+      at += 430 + 200 * r();
+    }
+    const last = drops[CAULDRON_DROPS - 1];
+    return { game, drops, lengthMs: last.start + last.fallMs + 300 };
   }
   if (game === "whack") {
     const mode = Math.trunc(r() * 3);
@@ -149,6 +175,28 @@ export function snuffHit(l: Layout, out: boolean[], i: Input): number {
 
 export const snuffGrade = (c: Candle, t: number) => (t - c.start <= c.burnMs * 0.5 ? PERFECT : GOOD);
 
+/** The lane an input at x (0..1 across the field) moves the cauldron to. */
+export const cauldronLane = (x: number) => Math.max(0, Math.min(CAULDRON_LANES - 1, Math.floor(x * CAULDRON_LANES)));
+
+/** The cauldron's lane at t ms and since when it has been there (inputs sorted and spaced). */
+export function cauldronAt(inputs: Input[], t: number): { lane: number; since: number } {
+  let lane = 1, since = -Infinity;
+  for (const i of inputs) {
+    if (i.t > t) break;
+    const l = cauldronLane(i.x ?? 0);
+    if (l !== lane) { lane = l; since = i.t; }
+  }
+  return { lane, since };
+}
+
+/** Under the drop when it lands: in place CAULDRON_EARLY ms before is Perfect, later is Good. */
+export function cauldronGrade(d: Drop, inputs: Input[]): number {
+  const land = d.start + d.fallMs;
+  const { lane, since } = cauldronAt(inputs, land);
+  if (lane !== d.lane) return MISS;
+  return land - since >= CAULDRON_EARLY ? PERFECT : GOOD;
+}
+
 /** The hole a tap lands in, or -1 between holes. */
 export function whackHole(x: number, y: number): number {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
@@ -197,6 +245,17 @@ export function score(game: GameId, seed: number, inputs: Input[]): { q: number;
       grades[k] = snuffGrade(l.candles![k], i.t);
     }
     return { q: clamp01((grades.reduce((a, b) => a + b, 0) - 0.25 * extra) / grades.length), grades };
+  }
+  if (game === "cauldron") {
+    const grades: number[] = [];
+    let caught = 0, bad = 0;
+    for (const d of l.drops!) {
+      const g = cauldronGrade(d, inp);
+      if (d.bad) { if (g > 0) bad++; continue; }
+      grades.push(g);
+      caught += g;
+    }
+    return { q: clamp01((caught - 0.5 * bad) / grades.length), grades };
   }
   if (game === "whack") {
     const grades = l.moles!.map(() => 0);

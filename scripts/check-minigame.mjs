@@ -19,6 +19,12 @@ const sn = layout("snuff", 777).candles[2];
 if (sn.start !== 1580.9381357906386 || sn.x !== 0.2228718707889797) { console.error("snuff layout mismatch", sn); ok = false; }
 const sl = layout("snuff", 99);
 if (score("snuff", 99, sl.candles.map((c) => ({ t: c.start + 100, x: c.x, y: c.y }))).q !== 1) { console.error("perfect snuff round did not score 1"); ok = false; }
+const cd = layout("cauldron", 777).drops;
+if (cd[3].start !== 1939.6046601328999 || cd[3].lane !== 2 || !cd[2].bad) { console.error("cauldron layout mismatch", cd); ok = false; }
+let prevLand = 0;
+const cin = [];
+for (const d of cd) { if (!d.bad) cin.push({ t: prevLand + 1, x: (d.lane + 0.5) / 3 }); prevLand = d.start + d.fallMs; }
+if (score("cauldron", 777, cin).q !== 1) { console.error("perfect cauldron round did not score 1"); ok = false; }
 const wl = layout("whack", 777), wm = wl.moles[3];
 if (wl.mode !== 2 || wl.moles.length !== 12 || wm.hole !== 6 || wm.start !== 1772.7272727272727 || wm.upMs !== 694.5454545454545 || wl.lengthMs !== 5320) { console.error("whack layout mismatch", wl.mode, wm, wl.lengthMs); ok = false; }
 for (let seed = 1; seed < 60; seed++) {
