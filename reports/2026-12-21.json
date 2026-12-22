@@ -1,0 +1,304 @@
+{
+  "date": "2026-12-21",
+  "days": [
+    {
+      "dayId": "2026-12-20T1244",
+      "headline": "Every cult fell. The last one ended at 00:24 UTC",
+      "endReason": "all_fallen",
+      "endedAt": 1797812659,
+      "standings": [
+        {
+          "cult": "source_family",
+          "name": "The Source Family",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "scattered",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "synanon",
+          "name": "Synanon",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "rajneeshpuram",
+          "name": "Rajneeshpuram",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "winter",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "horned_star",
+          "name": "The Order of the Horned Star",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "open_eye",
+          "name": "The Society of the Open Eye",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        }
+      ],
+      "timeline": [
+        {
+          "at": 1797791659,
+          "cult": "ashen_circle",
+          "text": "The Ashen Circle fell"
+        },
+        {
+          "at": 1797806659,
+          "cult": "synanon",
+          "text": "Synanon fell"
+        },
+        {
+          "at": 1797809659,
+          "cult": "rajneeshpuram",
+          "text": "Rajneeshpuram fell"
+        },
+        {
+          "at": 1797809659,
+          "cult": "horned_star",
+          "text": "The Order of the Horned Star fell"
+        },
+        {
+          "at": 1797809659,
+          "cult": "open_eye",
+          "text": "The Society of the Open Eye fell"
+        },
+        {
+          "at": 1797812659,
+          "cult": "source_family",
+          "text": "The Source Family fell"
+        }
+      ],
+      "fallen": [
+        {
+          "cult": "source_family",
+          "name": "The Source Family",
+          "historical": true,
+          "text": "The real Source Family scattered after Jim Baker died in a hang-gliding accident in Hawaii in August 1975. No one else was hurt; members drifted back to ordinary life over the following years."
+        },
+        {
+          "cult": "synanon",
+          "name": "Synanon",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "rajneeshpuram",
+          "name": "Rajneeshpuram",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "historical": false,
+          "text": "The stores ran out before winter and the faithful drifted down the mountain road. (Game ending.)"
+        },
+        {
+          "cult": "horned_star",
+          "name": "The Order of the Horned Star",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "open_eye",
+          "name": "The Society of the Open Eye",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        }
+      ],
+      "helpUrl": "https://www.icsahome.com/"
+    },
+    {
+      "dayId": "2026-12-21T0024",
+      "headline": "Every cult fell. The last one ended at 06:14 UTC",
+      "endReason": "all_fallen",
+      "endedAt": 1797833659,
+      "standings": [
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "winter",
+          "players": 0,
+          "defectors": 0
+        }
+      ],
+      "timeline": [
+        {
+          "at": 1797833659,
+          "cult": "ashen_circle",
+          "text": "The Ashen Circle fell"
+        }
+      ],
+      "fallen": [
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "historical": false,
+          "text": "The stores ran out before winter and the faithful drifted down the mountain road. (Game ending.)"
+        }
+      ],
+      "helpUrl": "https://www.icsahome.com/"
+    },
+    {
+      "dayId": "2026-12-21T0614",
+      "headline": "Every cult fell. The last one ended at 17:54 UTC",
+      "endReason": "all_fallen",
+      "endedAt": 1797875659,
+      "standings": [
+        {
+          "cult": "horned_star",
+          "name": "The Order of the Horned Star",
+          "status": "fallen",
+          "progress": 0.000986123745615461,
+          "fallReason": "dissolved",
+          "players": 1,
+          "defectors": 0
+        },
+        {
+          "cult": "source_family",
+          "name": "The Source Family",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "scattered",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "synanon",
+          "name": "Synanon",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "rajneeshpuram",
+          "name": "Rajneeshpuram",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "winter",
+          "players": 0,
+          "defectors": 0
+        },
+        {
+          "cult": "open_eye",
+          "name": "The Society of the Open Eye",
+          "status": "fallen",
+          "progress": 0,
+          "fallReason": "dissolved",
+          "players": 0,
+          "defectors": 0
+        }
+      ],
+      "timeline": [
+        {
+          "at": 1797854659,
+          "cult": "ashen_circle",
+          "text": "The Ashen Circle fell"
+        },
+        {
+          "at": 1797869659,
+          "cult": "synanon",
+          "text": "Synanon fell"
+        },
+        {
+          "at": 1797872659,
+          "cult": "rajneeshpuram",
+          "text": "Rajneeshpuram fell"
+        },
+        {
+          "at": 1797872659,
+          "cult": "open_eye",
+          "text": "The Society of the Open Eye fell"
+        },
+        {
+          "at": 1797874159,
+          "cult": "horned_star",
+          "text": "The Order of the Horned Star fell"
+        },
+        {
+          "at": 1797875659,
+          "cult": "source_family",
+          "text": "The Source Family fell"
+        }
+      ],
+      "fallen": [
+        {
+          "cult": "source_family",
+          "name": "The Source Family",
+          "historical": true,
+          "text": "The real Source Family scattered after Jim Baker died in a hang-gliding accident in Hawaii in August 1975. No one else was hurt; members drifted back to ordinary life over the following years."
+        },
+        {
+          "cult": "synanon",
+          "name": "Synanon",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "rajneeshpuram",
+          "name": "Rajneeshpuram",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "ashen_circle",
+          "name": "The Ashen Circle",
+          "historical": false,
+          "text": "The stores ran out before winter and the faithful drifted down the mountain road. (Game ending.)"
+        },
+        {
+          "cult": "horned_star",
+          "name": "The Order of the Horned Star",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        },
+        {
+          "cult": "open_eye",
+          "name": "The Society of the Open Eye",
+          "historical": false,
+          "text": "Loyalty ran out and the members walked away."
+        }
+      ],
+      "helpUrl": "https://www.icsahome.com/"
+    }
+  ]
+}
