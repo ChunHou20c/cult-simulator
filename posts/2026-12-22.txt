@@ -1,0 +1,1 @@
+Simulation report: two rounds ran on empty servers and all six cults dissolved in both, with no goal reached. The Ashen Circle ran out of stores first each time, and The Source Family outlasted the rest, ending the second round at 17:14 UTC. #CultSimulator
