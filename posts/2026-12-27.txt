@@ -1,0 +1,1 @@
+Simulation log for Dec 27: two rounds ran with an empty server, and all six cults wound down both times. The Ashen Circle's winter supplies failed first, three cults dropped out at the same minute, and The Source Family was last, ending the final round at 13:54 UTC. #CultSimulator
